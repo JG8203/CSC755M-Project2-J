@@ -1,0 +1,138 @@
+\documentclass{beamer}
+\usetheme{Madrid}
+\usepackage{booktabs}
+\usepackage{amsmath}
+
+\title{Project 2: 2D Binary Pattern Matching}
+\author{Duo Team}
+\date{\today}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Problem Definition}
+  Given a binary text matrix $T \in \{0,1\}^{H \times W}$ and binary pattern
+  matrix $P \in \{0,1\}^{h \times w}$, find the first $(a,b)$ such that
+  \[
+    T[a:a+h,\; b:b+w] = P
+  \]
+  element-wise. The required output is the first row-major match or \texttt{None}.
+\end{frame}
+
+\begin{frame}{Data Representation}
+  \begin{itemize}
+    \item Text workbook: \texttt{Project 2 dataset - binary.xlsx}
+    \item Pattern workbook: \texttt{Project 2 dataset - risk taker tag.xlsx}
+    \item Pattern preprocessing drops the \texttt{RiskTaker ?} label column
+    \item All values are validated and coerced to \texttt{np.int8}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Naive Matcher}
+  Row-major sliding-window search:
+  \[
+    O((H-h+1)(W-w+1)hw)
+  \]
+  \begin{block}{Pseudocode}
+    For each top-left window $(a,b)$ in row-major order, compare every
+    pattern cell with early exit on mismatch. Return immediately on the first match.
+  \end{block}
+\end{frame}
+
+\begin{frame}{Operation Count Model}
+  We compare algorithms by operations, not runtime.
+  \begin{itemize}
+    \item Cell reads
+    \item Cell comparisons
+    \item Window attempts / candidate verifications
+    \item d-gram builds and probes
+    \item BM2D table lookups and shifts
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{BM2D Overview}
+  The BM2D matcher uses a binary d-gram probe on the pattern's last row.
+  \begin{itemize}
+    \item $d = \min(12, w)$ by default
+    \item $r = w - d + 1$
+    \item Probe a strip, verify candidate occurrences, then shift vertically
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Preprocessing Structures}
+  \begin{itemize}
+    \item $D[x]$: vertical shift for d-gram $x$
+    \item $M[x]$: head of the linked list of last-row occurrences
+    \item $N[k]$: next occurrence index within the last-row list
+  \end{itemize}
+  Preprocessing is counted in the same operation model as search.
+\end{frame}
+
+\begin{frame}{Search Loop}
+  For each strip:
+  \begin{enumerate}
+    \item Build the aligned text d-gram on the pattern's last row
+    \item Read candidate occurrences from $M$/$N$
+    \item Verify exact matches with the shared full-check routine
+    \item Shift downward by $D[x]$ (minimum one shift application counted)
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Correctness Strategy}
+  The BM2D scan order is strip-oriented, not row-major.
+  \begin{itemize}
+    \item Every BM2D candidate is fully verified
+    \item All strips are scanned to completion
+    \item The final answer is the minimum matching $(row, col)$ in row-major order
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Experimental Setup}
+  \begin{itemize}
+    \item Same binary datasets for both algorithms
+    \item Same exact-check routine
+    \item Same operation-count model
+    \item Unit tests include exact small-case counter assertions
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Results Template}
+  \begin{tabular}{lccc}
+    \toprule
+    Algorithm & Match & Cell Reads & Notes \\
+    \midrule
+    Naive & \textit{fill after run} & \textit{fill} & Baseline \\
+    BM2D & \textit{fill after run} & \textit{fill} & d-gram filter \\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
+\begin{frame}{Discussion}
+  BM2D reduces verification work when the probe d-gram is selective.
+  \begin{itemize}
+    \item Fewer candidate verifications
+    \item Fewer full-window reads
+    \item Extra preprocessing and lookup overhead
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Limitations and Future Work}
+  \begin{itemize}
+    \item Counts depend on the chosen d-gram cost model
+    \item Worst-case behavior remains quadratic in the number of alignments
+    \item Future work: broader synthetic benchmarks and alternative d values
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Conclusion}
+  \begin{itemize}
+    \item The naive matcher is the correctness baseline
+    \item BM2D provides a filter-based alternative with explicit counted heuristics
+    \item The project is set up for reproducible comparison via Poetry and pytest
+  \end{itemize}
+\end{frame}
+
+\end{document}
